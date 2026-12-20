@@ -39,6 +39,8 @@
                 <label>マイク入力<select id="microphone"><option value="">システムのデフォルト</option></select></label>
                 <label>録音音質<select id="record-quality"><option value="192">高音質 · 192 kbps</option><option value="96">配信用 · 96 kbps</option></select></label>
               </div>
+              <label class="gain-control" for="input-gain">入力音量 <output id="input-gain-value" for="input-gain">100%</output><input id="input-gain" type="range" min="50" max="300" step="10" value="100" /></label>
+              <p class="gain-note">200%以上では音割れに注意してください。メーターが赤く振り切れる場合は下げてください。</p>
               <p class="settings-note">初回はマイクへのアクセスを許可してください。録音はモノラル MP3 で保存されます。</p>
               <div class="auto-export">
                 <div><strong>録音停止後にMP3を自動書き出し</strong><small id="export-location">ブラウザのダウンロードフォルダーへ自動保存</small></div>

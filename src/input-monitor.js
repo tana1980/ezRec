@@ -1,5 +1,6 @@
 export function createInputMonitor({
   getDeviceId,
+  getGain,
   workletUrl,
   onLevel,
   onEnded,
@@ -16,6 +17,7 @@ export function createInputMonitor({
     cancelAnimationFrame(current.frame);
     current.track.removeEventListener('ended', current.onEnded);
     current.source.disconnect();
+    current.gain.disconnect();
     current.analyser.disconnect();
     current.silence.disconnect();
     current.stream.getTracks().forEach(track => track.stop());
@@ -45,14 +47,17 @@ export function createInputMonitor({
         const track = stream.getAudioTracks()[0];
         if (!track) throw new Error('選択したマイクの音声トラックを取得できません。');
         const source = context.createMediaStreamSource(stream);
+        const gain = context.createGain();
+        gain.gain.value = getGain();
         const analyser = context.createAnalyser();
         analyser.fftSize = 2048;
         analyser.smoothingTimeConstant = 0.1;
         const silence = context.createGain();
         silence.gain.value = 0;
-        source.connect(analyser).connect(silence).connect(context.destination);
+        source.connect(gain).connect(analyser);
+        analyser.connect(silence).connect(context.destination);
         const samples = new Float32Array(analyser.fftSize);
-        const monitor = { stream, track, context, source, analyser, silence, selectedDevice, frame: 0, onEnded: null };
+        const monitor = { stream, track, context, source, gain, analyser, silence, selectedDevice, frame: 0, onEnded: null };
         const draw = () => {
           if (input !== monitor) return;
           analyser.getFloatTimeDomainData(samples);
@@ -67,6 +72,7 @@ export function createInputMonitor({
               input = null;
               cancelAnimationFrame(monitor.frame);
               source.disconnect();
+              gain.disconnect();
               analyser.disconnect();
               silence.disconnect();
               await context.close();
@@ -92,5 +98,12 @@ export function createInputMonitor({
     }
   }
 
-  return { ensure, release, get current() { return input; } };
+  return {
+    ensure,
+    release,
+    setGain(value) {
+      if (input) input.gain.gain.value = value;
+    },
+    get current() { return input; },
+  };
 }

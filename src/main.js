@@ -3,7 +3,7 @@ import { deleteRecording, getChunks, getSetting, listRecordings, removeSetting, 
 import { decodeAudio, encodeAudio, normalizeForMp3 } from './conversion.js';
 import { downloadBaseName, errorText, formatSize, formatTime } from './format.js';
 import { availableDirectory, chooseDirectory, exportRecording, supportsDirectoryExport } from './file-export.js';
-import { measureInput } from './meter.js';
+import { measureInput, normalizeInputGain } from './meter.js';
 import { createWorkerClient } from './worker-client.js';
 import { createInputMonitor } from './input-monitor.js';
 import { createRecordingLibrary } from './library.js';
@@ -22,6 +22,7 @@ const elements = {
   progress: $('#convert-progress'), notice: $('#notice'), storage: $('#storage-info'),
   storageFill: $('#storage-fill'), exportFolder: $('#export-folder-button'),
   exportLocation: $('#export-location'), exportReset: $('#export-reset-button'),
+  inputGain: $('#input-gain'), inputGainValue: $('#input-gain-value'),
 };
 let active = null;
 let exportDirectory = null;
@@ -88,6 +89,7 @@ function setMeter(samples) {
   elements.meterFill.style.width = `${level}%`;
   elements.meter.setAttribute('aria-valuenow', String(Math.round(level)));
   elements.level.textContent = decibels <= -60 ? '−∞ dB' : `${Math.round(decibels)} dB`;
+  elements.meter.classList.toggle('clipping', decibels >= -1);
 }
 
 function resetMeter() {
@@ -96,6 +98,7 @@ function resetMeter() {
 
 const inputMonitor = createInputMonitor({
   getDeviceId: () => elements.microphone.value,
+  getGain: () => normalizeInputGain(elements.inputGain.value),
   workletUrl,
   onLevel: setMeter,
   updateDevices,
@@ -161,10 +164,10 @@ async function startRecording() {
   let worker, recording;
   try {
     const monitor = await inputMonitor.ensure();
-    const { stream, context } = monitor;
+    const { context, gain } = monitor;
     recording = { id: crypto.randomUUID(), createdAt: Date.now(), bitrate: Number(elements.quality.value), status: 'recording', sampleRate: context.sampleRate };
     worker = new EncoderWorker();
-    const state = { stream, context, worker, recording, index: 0, bytes: 0, pendingBytes: 0, pendingFrames: 0, queue: Promise.resolve(), stopping: false, savingError: null, startedAt: Date.now() };
+    const state = { context, gain, worker, recording, index: 0, bytes: 0, pendingBytes: 0, pendingFrames: 0, queue: Promise.resolve(), stopping: false, savingError: null, startedAt: Date.now() };
     const waiter = createWorkerClient(worker, data => {
       if (data.type === 'encoded') {
         state.pendingFrames -= data.frames;
@@ -196,9 +199,7 @@ async function startRecording() {
     await ready;
     await saveRecording(recording);
     active = state;
-    const source = context.createMediaStreamSource(stream);
     const capture = new AudioWorkletNode(context, 'capture-processor', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
-    state.source = source;
     state.capture = capture;
     capture.port.onmessage = ({ data }) => {
       if (state.stopping) return;
@@ -210,7 +211,7 @@ async function startRecording() {
         void stopRecording();
       }
     };
-    source.connect(capture);
+    gain.connect(capture);
     const silence = context.createGain();
     silence.gain.value = 0;
     capture.connect(silence).connect(context.destination);
@@ -244,7 +245,7 @@ async function stopRecording() {
   setBusy(true);
   clearInterval(state.interval);
   state.capture?.disconnect();
-  state.source?.disconnect();
+  state.gain.disconnect(state.capture);
   try {
     const done = state.waiter.wait('done');
     state.worker.postMessage({ type: 'stop', streaming: true });
@@ -352,6 +353,10 @@ elements.record.addEventListener('click', async () => {
   catch (error) { notify(errorText(error)); }
 });
 elements.quality.addEventListener('change', () => { elements.badge.textContent = `MP3 · ${elements.quality.value} kbps`; });
+elements.inputGain.addEventListener('input', () => {
+  elements.inputGainValue.textContent = `${elements.inputGain.value}%`;
+  inputMonitor.setGain(normalizeInputGain(elements.inputGain.value));
+});
 elements.microphone.addEventListener('change', () => {
   inputMonitor.ensure().catch(error => {
     resetMeter();
