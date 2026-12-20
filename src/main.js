@@ -1,5 +1,5 @@
 import './style.css';
-import { deleteRecording, getChunks, getSetting, listRecordings, saveChunk, saveRecording, saveSetting } from './storage.js';
+import { deleteRecording, getChunks, getSetting, listRecordings, removeSetting, saveChunk, saveRecording, saveSetting } from './storage.js';
 import { decodeAudio, encodeAudio, normalizeForMp3 } from './conversion.js';
 import { downloadBaseName, errorText, formatSize, formatTime } from './format.js';
 import { availableDirectory, chooseDirectory, exportRecording, supportsDirectoryExport } from './file-export.js';
@@ -21,7 +21,7 @@ const elements = {
   convertQualityLabel: $('#convert-quality-label'), convert: $('#convert-button'),
   progress: $('#convert-progress'), notice: $('#notice'), storage: $('#storage-info'),
   storageFill: $('#storage-fill'), exportFolder: $('#export-folder-button'),
-  exportLocation: $('#export-location'),
+  exportLocation: $('#export-location'), exportReset: $('#export-reset-button'),
 };
 let active = null;
 let exportDirectory = null;
@@ -61,6 +61,7 @@ function setRecordingUI(recording) {
   elements.format.disabled = recording;
   elements.convertQuality.disabled = recording;
   elements.exportFolder.disabled = recording;
+  elements.exportReset.disabled = recording;
   elements.convert.disabled = recording || !elements.file.files.length;
   if (!recording) {
     elements.size.textContent = '自動保存 ON';
@@ -128,8 +129,13 @@ function download(blob, name) {
   const link = document.createElement('a');
   link.href = url;
   link.download = name;
+  link.hidden = true;
+  document.body.append(link);
   link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  setTimeout(() => {
+    link.remove();
+    URL.revokeObjectURL(url);
+  }, 60000);
 }
 
 const library = createRecordingLibrary({
@@ -247,18 +253,22 @@ async function stopRecording() {
     if (state.savingError) throw state.savingError;
     state.recording.status = 'complete';
     await saveRecording(state.recording);
-    if (exportDirectory) {
-      try {
-        const chunks = await getChunks(state.recording.id);
+    try {
+      const chunks = await getChunks(state.recording.id);
+      const baseName = downloadBaseName(new Date(state.recording.createdAt));
+      if (exportDirectory) {
         const fileName = await exportRecording(
           exportDirectory,
           chunks,
-          downloadBaseName(new Date(state.recording.createdAt)),
+          baseName,
         );
         notify(`${fileName} を自動保存しました。`);
-      } catch (error) {
-        notify(`録音は保持されていますが、自動書き出しに失敗しました: ${errorText(error)}`);
+      } else {
+        download(new Blob(chunks.map(chunk => chunk.blob), { type: 'audio/mpeg' }), `${baseName}.mp3`);
+        notify('MP3のダウンロードを開始しました。開始されない場合はブラウザの自動ダウンロードを許可してください。');
       }
+    } catch (error) {
+      notify(`録音は保持されていますが、自動書き出しに失敗しました: ${errorText(error)}`);
     }
   } catch (error) {
     notify(`録音の終了処理に失敗しました。保存済みの部分を確認してください: ${errorText(error)}`);
@@ -274,13 +284,15 @@ async function stopRecording() {
 function setExportLocation() {
   if (!supportsDirectoryExport()) {
     elements.exportFolder.disabled = true;
-    elements.exportLocation.textContent = 'このブラウザでは非対応です。停止後はライブラリから保存できます';
+    elements.exportLocation.textContent = 'ブラウザのダウンロードフォルダーへ自動保存';
+    elements.exportReset.hidden = true;
     return;
   }
   elements.exportLocation.textContent = exportDirectory
     ? `${exportDirectory.name} に録音停止後MP3を自動保存`
-    : 'Chrome / Edgeで保存先を選択できます';
+    : 'ブラウザのダウンロードフォルダーへ自動保存';
   elements.exportFolder.textContent = exportDirectory ? '保存先を変更' : '保存先を選択';
+  elements.exportReset.hidden = !exportDirectory;
 }
 
 async function restoreExportDirectory() {
@@ -364,6 +376,19 @@ elements.exportFolder.addEventListener('click', async () => {
     if (error?.name !== 'AbortError') notify(errorText(error));
   } finally {
     elements.exportFolder.disabled = !!active;
+  }
+});
+elements.exportReset.addEventListener('click', async () => {
+  elements.exportReset.disabled = true;
+  try {
+    exportDirectory = null;
+    await removeSetting('export-directory');
+    setExportLocation();
+    notify('録音停止後はブラウザのダウンロードフォルダーへ保存します。');
+  } catch (error) {
+    notify(errorText(error));
+  } finally {
+    elements.exportReset.disabled = false;
   }
 });
 window.addEventListener('beforeunload', event => {
