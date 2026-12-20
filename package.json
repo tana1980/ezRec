@@ -1,0 +1,19 @@
+{
+  "name": "ezrec",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --bypass-lock",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@breezystack/lamejs": "1.2.7"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.4",
+    "vite": "8.4.4"
+  }
+}

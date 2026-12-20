@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f5f4f0" />
+    <title>ezRec — 講演を、かんたんに録音。</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="ezRec ホーム"><span class="brand-mark">●</span> ezRec<span class="brand-period">.</span></a>
+        <span class="top-note"><span class="secure-dot"></span> 録音データはこのデバイス内に保存されます</span>
+      </header>
+
+      <main>
+        <section class="intro">
+          <div class="eyebrow"><span></span> SIMPLE AUDIO RECORDER</div>
+          <h1>その声を、<br /><em>ちゃんと残そう。</em></h1>
+          <p>講演も、インタビューも。<br class="mobile-break" />大切な時間を、シンプルに録音。</p>
+        </section>
+
+        <div class="layout">
+          <div class="primary">
+            <section class="card record-card" aria-labelledby="record-heading">
+              <div class="card-heading">
+                <div><div class="section-label">01 / RECORD</div><h2 id="record-heading">録音</h2></div>
+                <span id="record-status" class="status"><span></span> 録音待機中</span>
+              </div>
+              <div class="recorder">
+                <div class="recorder-top"><span id="recorder-caption">READY TO RECORD</span><span id="quality-badge">MP3 · 192 kbps</span></div>
+                <div id="timer" class="timer" aria-label="録音時間">00<span>:</span>00<span>:</span>00</div>
+                <div class="meter-row">
+                  <span>INPUT LEVEL</span><div class="meter" role="meter" aria-label="入力レベル" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="meter-fill"></div></div><span id="level-label">−∞ dB</span>
+                </div>
+                <div class="recorder-bottom"><span><span class="pulse-dot"></span> <span id="recorder-hint">マイクを選択して録音を開始</span></span><span id="record-size">自動保存 ON</span></div>
+              </div>
+              <div class="settings">
+                <label>マイク入力<select id="microphone"><option value="">システムのデフォルト</option></select></label>
+                <label>録音音質<select id="record-quality"><option value="192">高音質 · 192 kbps</option><option value="96">配信用 · 96 kbps</option></select></label>
+              </div>
+              <p class="settings-note">初回はマイクへのアクセスを許可してください。録音はモノラル MP3 で保存されます。</p>
+              <button id="record-button" class="button button-primary"><span class="record-icon"></span><span>録音を開始</span></button>
+              <div class="autosave-note"><span>✦</span> 録音中は約5秒ごとにこのブラウザへ自動保存されます</div>
+            </section>
+
+            <section class="card library-card" aria-labelledby="library-heading">
+              <div class="card-heading">
+                <div><div class="section-label">02 / LIBRARY</div><h2 id="library-heading">録音ライブラリ <span id="recording-count" class="count">0</span></h2></div>
+                <span class="subtle">確認再生 → 保存 の順で確認できます</span>
+              </div>
+              <div id="recordings" class="recordings"><div class="empty"><div class="empty-icon">♫</div><strong>録音はまだありません</strong><p>録音した音声はここに表示されます。</p></div></div>
+            </section>
+          </div>
+
+          <aside class="secondary">
+            <section class="card convert-card" aria-labelledby="convert-heading">
+              <div class="section-label">03 / CONVERT</div>
+              <h2 id="convert-heading">音声を変換</h2>
+              <p class="card-description">お手持ちの音声ファイルを<br />使いやすい形式に変換します。</p>
+              <label class="file-picker" for="audio-file"><span class="upload-icon">↑</span><strong id="file-label">ファイルを選択</strong><small>ブラウザで再生できる音声ファイル</small></label>
+              <input id="audio-file" type="file" accept="audio/*,.mp3,.wav,.m4a,.webm,.ogg,.flac" hidden />
+              <label class="field-label">出力形式<select id="convert-format"><option value="mp3">MP3</option><option value="wav">WAV（非圧縮）</option></select></label>
+              <label id="convert-quality-label" class="field-label">MP3 音質<select id="convert-quality"><option value="192">高音質 · 192 kbps</option><option value="96">配信用 · 96 kbps</option></select></label>
+              <button id="convert-button" class="button button-secondary" disabled>変換して保存 <span>↗</span></button>
+              <p id="convert-progress" class="convert-progress" aria-live="polite"></p>
+              <p class="conversion-note">変換時は音声全体をメモリに読み込みます。長時間のファイルは空きメモリが必要です。</p>
+            </section>
+            <section class="tip-card"><div class="tip-icon">✳</div><div><strong>録音前のちょっとしたコツ</strong><p>マイクを話者に近づけて、入力レベルが振れることを確認しましょう。</p></div></section>
+            <div class="storage"><span>STORAGE</span><span id="storage-info">保存容量を確認中</span></div>
+            <div class="storage-bar"><div id="storage-fill"></div></div>
+            <p class="storage-note">ブラウザのデータ削除で録音も消えます。大切な音声はダウンロードしてください。</p>
+          </aside>
+        </div>
+      </main>
+      <footer><span>ezRec<span class="brand-period">.</span> <span class="footer-copy">MADE FOR THE MOMENTS THAT MATTER.</span></span><span>YOUR AUDIO, YOUR DEVICE.</span></footer>
+      <div id="notice" class="notice" role="alert" hidden></div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
