@@ -21,3 +21,12 @@ test('storage persists recordings and deletes only matching chunks', async () =>
   assert.equal((await storage.getChunks('one')).length, 0);
   assert.equal((await storage.getChunks('two')).length, 1);
 });
+
+test('storage persists and removes settings', async () => {
+  const storage = createStorage(new IDBFactory());
+  const handle = { name: 'Recordings' };
+  await storage.saveSetting('export-directory', handle);
+  assert.deepEqual((await storage.getSetting('export-directory')).value, handle);
+  await storage.removeSetting('export-directory');
+  assert.equal(await storage.getSetting('export-directory'), undefined);
+});

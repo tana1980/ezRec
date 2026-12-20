@@ -40,6 +40,10 @@
                 <label>録音音質<select id="record-quality"><option value="192">高音質 · 192 kbps</option><option value="96">配信用 · 96 kbps</option></select></label>
               </div>
               <p class="settings-note">初回はマイクへのアクセスを許可してください。録音はモノラル MP3 で保存されます。</p>
+              <div class="auto-export">
+                <div><strong>録音停止後にMP3を自動書き出し</strong><small id="export-location">Chrome / Edgeで保存先を選択できます</small></div>
+                <button id="export-folder-button" class="row-button" type="button">保存先を選択</button>
+              </div>
               <button id="record-button" class="button button-primary"><span class="record-icon"></span><span>録音を開始</span></button>
               <div class="autosave-note"><span>✦</span> 録音中は約5秒ごとにこのブラウザへ自動保存されます</div>
             </section>

@@ -1,10 +1,13 @@
 export function createStorage(indexedDb) {
-  const request = indexedDb.open('ezrec', 1);
+  const request = indexedDb.open('ezrec', 2);
   request.onupgradeneeded = () => {
     const db = request.result;
-    db.createObjectStore('recordings', { keyPath: 'id' });
-    const chunks = db.createObjectStore('chunks', { keyPath: ['recordingId', 'index'] });
-    chunks.createIndex('recordingId', 'recordingId');
+    if (!db.objectStoreNames.contains('recordings')) db.createObjectStore('recordings', { keyPath: 'id' });
+    if (!db.objectStoreNames.contains('chunks')) {
+      const chunks = db.createObjectStore('chunks', { keyPath: ['recordingId', 'index'] });
+      chunks.createIndex('recordingId', 'recordingId');
+    }
+    if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings', { keyPath: 'key' });
   };
   const database = new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
@@ -35,6 +38,9 @@ export function createStorage(indexedDb) {
     listRecordings: () => transaction(['recordings'], 'readonly', tx => tx.objectStore('recordings').getAll()),
     saveChunk: chunk => transaction(['chunks'], 'readwrite', tx => tx.objectStore('chunks').put(chunk)),
     getChunks: id => transaction(['chunks'], 'readonly', tx => tx.objectStore('chunks').index('recordingId').getAll(id)),
+    getSetting: key => transaction(['settings'], 'readonly', tx => tx.objectStore('settings').get(key)),
+    saveSetting: (key, value) => transaction(['settings'], 'readwrite', tx => tx.objectStore('settings').put({ key, value })),
+    removeSetting: key => transaction(['settings'], 'readwrite', tx => tx.objectStore('settings').delete(key)),
     deleteRecording(id) {
       return transaction(['recordings', 'chunks'], 'readwrite', tx => {
         tx.objectStore('recordings').delete(id);
@@ -59,4 +65,7 @@ export const saveRecording = recording => browserStorage().saveRecording(recordi
 export const listRecordings = () => browserStorage().listRecordings();
 export const saveChunk = chunk => browserStorage().saveChunk(chunk);
 export const getChunks = id => browserStorage().getChunks(id);
+export const getSetting = key => browserStorage().getSetting(key);
+export const saveSetting = (key, value) => browserStorage().saveSetting(key, value);
+export const removeSetting = key => browserStorage().removeSetting(key);
 export const deleteRecording = id => browserStorage().deleteRecording(id);

@@ -1,7 +1,8 @@
 import './style.css';
-import { deleteRecording, getChunks, listRecordings, saveChunk, saveRecording } from './storage.js';
+import { deleteRecording, getChunks, getSetting, listRecordings, saveChunk, saveRecording, saveSetting } from './storage.js';
 import { decodeAudio, encodeAudio, normalizeForMp3 } from './conversion.js';
 import { downloadBaseName, errorText, formatSize, formatTime } from './format.js';
+import { availableDirectory, chooseDirectory, exportRecording, supportsDirectoryExport } from './file-export.js';
 import { measureInput } from './meter.js';
 import { createWorkerClient } from './worker-client.js';
 import { createInputMonitor } from './input-monitor.js';
@@ -19,9 +20,11 @@ const elements = {
   format: $('#convert-format'), convertQuality: $('#convert-quality'),
   convertQualityLabel: $('#convert-quality-label'), convert: $('#convert-button'),
   progress: $('#convert-progress'), notice: $('#notice'), storage: $('#storage-info'),
-  storageFill: $('#storage-fill'),
+  storageFill: $('#storage-fill'), exportFolder: $('#export-folder-button'),
+  exportLocation: $('#export-location'),
 };
 let active = null;
+let exportDirectory = null;
 let busy = false;
 let converting = false;
 let noticeTimer;
@@ -57,6 +60,7 @@ function setRecordingUI(recording) {
   elements.file.disabled = recording;
   elements.format.disabled = recording;
   elements.convertQuality.disabled = recording;
+  elements.exportFolder.disabled = recording;
   elements.convert.disabled = recording || !elements.file.files.length;
   if (!recording) {
     elements.size.textContent = '自動保存 ON';
@@ -141,6 +145,10 @@ const renderRecordings = library.render;
 
 async function startRecording() {
   if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) throw new Error('この環境では録音できません。ChromeまたはEdgeでlocalhostまたはHTTPSから開いてください。');
+  if (exportDirectory && !(await availableDirectory(exportDirectory))) {
+    const permission = await exportDirectory.requestPermission({ mode: 'readwrite' });
+    if (permission !== 'granted') throw new Error('自動保存先への書き込みを許可してください。');
+  }
   setBusy(true);
   setRecordingUI(true);
   setTimer(0);
@@ -239,6 +247,19 @@ async function stopRecording() {
     if (state.savingError) throw state.savingError;
     state.recording.status = 'complete';
     await saveRecording(state.recording);
+    if (exportDirectory) {
+      try {
+        const chunks = await getChunks(state.recording.id);
+        const fileName = await exportRecording(
+          exportDirectory,
+          chunks,
+          downloadBaseName(new Date(state.recording.createdAt)),
+        );
+        notify(`${fileName} を自動保存しました。`);
+      } catch (error) {
+        notify(`録音は保持されていますが、自動書き出しに失敗しました: ${errorText(error)}`);
+      }
+    }
   } catch (error) {
     notify(`録音の終了処理に失敗しました。保存済みの部分を確認してください: ${errorText(error)}`);
   } finally {
@@ -248,6 +269,25 @@ async function stopRecording() {
     setBusy(false);
     try { await renderRecordings(); await updateStorage(); } catch (error) { notify(errorText(error)); }
   }
+}
+
+function setExportLocation() {
+  if (!supportsDirectoryExport()) {
+    elements.exportFolder.disabled = true;
+    elements.exportLocation.textContent = 'このブラウザでは非対応です。停止後はライブラリから保存できます';
+    return;
+  }
+  elements.exportLocation.textContent = exportDirectory
+    ? `${exportDirectory.name} に録音停止後MP3を自動保存`
+    : 'Chrome / Edgeで保存先を選択できます';
+  elements.exportFolder.textContent = exportDirectory ? '保存先を変更' : '保存先を選択';
+}
+
+async function restoreExportDirectory() {
+  const setting = await getSetting('export-directory');
+  if (!setting?.value || !(await availableDirectory(setting.value))) return;
+  exportDirectory = setting.value;
+  setExportLocation();
 }
 
 async function convertFile() {
@@ -313,6 +353,19 @@ elements.file.addEventListener('change', () => {
 });
 elements.format.addEventListener('change', () => { elements.convertQualityLabel.hidden = elements.format.value !== 'mp3'; });
 elements.convert.addEventListener('click', convertFile);
+elements.exportFolder.addEventListener('click', async () => {
+  elements.exportFolder.disabled = true;
+  try {
+    exportDirectory = await chooseDirectory();
+    setExportLocation();
+    await saveSetting('export-directory', exportDirectory);
+    notify('録音停止後、このフォルダーへMP3を自動保存します。');
+  } catch (error) {
+    if (error?.name !== 'AbortError') notify(errorText(error));
+  } finally {
+    elements.exportFolder.disabled = !!active;
+  }
+});
 window.addEventListener('beforeunload', event => {
   if (active || converting) { event.preventDefault(); event.returnValue = ''; }
 });
@@ -323,7 +376,8 @@ if (navigator.mediaDevices?.addEventListener) navigator.mediaDevices.addEventLis
     .catch(error => notify(errorText(error)));
 });
 
-Promise.all([renderRecordings(), updateStorage()])
+setExportLocation();
+Promise.all([renderRecordings(), updateStorage(), restoreExportDirectory()])
   .catch(error => notify(`初期化に失敗しました: ${errorText(error)}`));
 if (navigator.mediaDevices?.getUserMedia) {
   inputMonitor.ensure().catch(error => notify(`入力レベルを表示できません: ${errorText(error)}`));
